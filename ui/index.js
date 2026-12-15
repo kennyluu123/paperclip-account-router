@@ -119,8 +119,34 @@ function currentAncestors(element) {
   return [];
 }
 
+function poolConfigOf(fiber) {
+  for (let hook = fiber?.memoizedState, i = 0; hook && i < 200; hook = hook.next, i += 1) {
+    if (isPoolConfig(hook.memoizedState)) return hook.memoizedState;
+  }
+  return null;
+}
+
+function bindingOf(member) {
+  return { connectionId: member?.binding?.connectionId, grantId: member?.binding?.grantId };
+}
+
+// On the Order step the page renders one <li> per pool member, keyed by the
+// member id. A fiber's key is identical in its current and stale copies, so the
+// <li> elements in DOM order give exactly the order shown on screen.
+function orderFromList(list, byMemberId) {
+  const members = [];
+  for (const li of list.children) {
+    const key = fiberOf(li)?.key;
+    if (key == null) continue; // the "no connections" placeholder row
+    const member = byMemberId.get(String(key));
+    if (!member) return null; // state not caught up yet; fall back to the state order
+    members.push(bindingOf(member));
+  }
+  return members;
+}
+
 // Returns null when not on the "Add a connection pool" page, otherwise
-// { members: [{ connectionId, grantId }] } in the order the page currently has.
+// { members: [{ connectionId, grantId }] } in the order the page currently shows.
 function readPoolPage() {
   const anchor = document.querySelector(POOL_PAGE_ANCHOR);
   if (!anchor) return null;
@@ -130,17 +156,16 @@ function readPoolPage() {
     const props = fiber.memoizedProps;
     if (!props || typeof props !== "object" || !("pluginKey" in props) || !("companyId" in props)) continue;
     if (props.connection) return null; // editing an existing pool, not "Add a connection pool"
-    for (let hook = fiber.memoizedState, i = 0; hook && i < 200; hook = hook.next, i += 1) {
-      if (isPoolConfig(hook.memoizedState)) {
-        return {
-          members: hook.memoizedState.members.map((m) => ({
-            connectionId: m?.binding?.connectionId,
-            grantId: m?.binding?.grantId,
-          })),
-        };
-      }
+    const config = poolConfigOf(fiber);
+    if (!config) return { members: [] };
+    // Member id -> binding never changes, so index members from both copies.
+    const byMemberId = new Map();
+    for (const source of [poolConfigOf(fiber.alternate), config]) {
+      for (const m of source?.members ?? []) if (m?.id) byMemberId.set(String(m.id), m);
     }
-    return { members: [] };
+    const list = document.querySelector('ol[aria-label="Connection order"]');
+    const fromList = list ? orderFromList(list, byMemberId) : null;
+    return { members: fromList ?? config.members.map(bindingOf) };
   }
   return null;
 }
@@ -153,16 +178,16 @@ function sameMembers(a, b) {
 
 function usePoolPage() {
   const [page, setPage] = useState(() => readPoolPage());
-  useEffect(() => {
-    const tick = () => {
-      const next = readPoolPage();
-      setPage((prev) => (sameMembers(prev, next) ? prev : next));
-    };
-    tick();
-    const timer = window.setInterval(tick, 400);
-    return () => window.clearInterval(timer);
+  const refresh = useCallback(() => {
+    const next = readPoolPage();
+    setPage((prev) => (sameMembers(prev, next) ? prev : next));
   }, []);
-  return page;
+  useEffect(() => {
+    refresh();
+    const timer = window.setInterval(refresh, 300);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+  return [page, refresh];
 }
 
 function visibleConnections(connections, page) {
@@ -267,7 +292,7 @@ export function ConnectionDetailsButton() {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const companyId = context?.companyId;
-  const page = usePoolPage();
+  const [page, refreshPage] = usePoolPage();
   useEffect(() => { if (!page && open) setOpen(false); }, [page, open]);
   if (!companyId || !page) return null; // only on "Add a connection pool"
 
@@ -278,7 +303,7 @@ export function ConnectionDetailsButton() {
       type: "button",
       className: "inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium hover:bg-accent",
       title: "Show which account each selected connection belongs to",
-      onClick: () => setOpen(true),
+      onClick: () => { refreshPage(); setOpen(true); },
     }, "Connection details"),
     open ? h(DetailsDialog, { companyId, page, onClose: close }) : null,
   );
