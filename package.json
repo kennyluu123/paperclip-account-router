@@ -1,0 +1,13 @@
+{
+  "name": "paperclip-ai-connection-routers",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "paperclipPlugin": {
+    "manifest": "./manifest.js",
+    "worker": "./worker.js"
+  },
+  "dependencies": {
+    "@paperclipai/plugin-sdk": "2026.1214.0"
+  }
+}
