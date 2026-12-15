@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+- Fixed **Check account details** on the edit-pool page ignoring accounts added with **+ Add connections** (and any reordering after that) until the pool was saved. The dialog now follows the unsaved list shown on the page.
+
 ## 0.4.2
 
 - On the edit-pool page, the **← Plugins** back link now opens the **Paperclip Account Pool** page instead of the Plugins list. This is a workaround for a Paperclip limitation; see "Known limitations" in the README.

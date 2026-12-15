@@ -1,7 +1,7 @@
 export default {
   id: "tailuu.paperclip-account-router",
   apiVersion: 1,
-  version: "0.4.2",
+  version: "0.4.3",
   displayName: "Paperclip Account Router",
   description: "Rotate new tasks across a pool of AI accounts (Codex, Claude, Grok, OpenRouter), with optional usage checks.",
   author: "TaiLuu",

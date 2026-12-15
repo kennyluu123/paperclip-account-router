@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
 // Shown in the dialog title so you can tell which UI build the browser loaded.
-const UI_VERSION = "0.4.2";
+const UI_VERSION = "0.4.3";
 
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
@@ -124,11 +124,21 @@ function currentAncestors(element) {
   return [];
 }
 
-function poolConfigOf(fiber) {
+// Every pool-config-shaped state on the page component, in hook order. When
+// editing a pool, the page keeps the saved pool record first and the draft
+// (what the page shows, including accounts added but not yet saved) after it.
+function poolConfigsOf(fiber) {
+  const configs = [];
   for (let hook = fiber?.memoizedState, i = 0; hook && i < 200; hook = hook.next, i += 1) {
-    if (isPoolConfig(hook.memoizedState)) return hook.memoizedState;
+    if (isPoolConfig(hook.memoizedState)) configs.push(hook.memoizedState);
   }
-  return null;
+  return configs;
+}
+
+// The draft is the last pool config the page holds.
+function poolConfigOf(fiber) {
+  const configs = poolConfigsOf(fiber);
+  return configs.length ? configs[configs.length - 1] : null;
 }
 
 function bindingOf(member) {
@@ -183,7 +193,7 @@ function readPoolPage() {
     if (!config) return { members: [], pickerGrants, pluginKey };
     // Member id -> binding never changes, so index members from both copies.
     const byMemberId = new Map();
-    for (const source of [poolConfigOf(fiber.alternate), config]) {
+    for (const source of [...poolConfigsOf(fiber.alternate), ...poolConfigsOf(fiber)]) {
       for (const m of source?.members ?? []) if (m?.id) byMemberId.set(String(m.id), m);
     }
     const list = document.querySelector('ol[aria-label="Connection order"]');
