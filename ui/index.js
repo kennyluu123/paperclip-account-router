@@ -4,6 +4,9 @@ import { createElement as h, useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
+// Shown in the dialog title so you can tell which UI build the browser loaded.
+const UI_VERSION = "0.3.3";
+
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
   anthropic: { name: "Anthropic", subscription: "Claude subscription" },
@@ -267,7 +270,7 @@ function DetailsDialog({ companyId, page, onClose }) {
         onClick: (event) => event.stopPropagation(),
       },
         h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 } },
-          h("h2", { className: "text-base font-semibold" }, "AI connection details"),
+          h("h2", { className: "text-base font-semibold" }, "AI connection details ", h("span", { className: "text-xs font-normal text-muted-foreground" }, `UI v${UI_VERSION}`)),
           h("div", { style: { display: "flex", gap: 8 } },
             h("button", { type: "button", className: "rounded-md border px-2 py-1 text-xs", onClick: () => void reload(), disabled: loading }, loading ? "Loading…" : "Refresh"),
             h("button", { type: "button", className: "rounded-md border px-2 py-1 text-xs", onClick: onClose }, "Close"),
