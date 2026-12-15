@@ -95,12 +95,38 @@ function isPoolConfig(value) {
   return value && typeof value === "object" && Array.isArray(value.members) && "thresholdPercent" in value && "mode" in value;
 }
 
+// React caches on each DOM node the fiber that created it. After the node is
+// updated, that cached fiber is often the stale "alternate" copy holding the
+// previous render's state (it flips on every update), and its `return` chain can
+// lead through stale parents too. So: use the cached fiber only to reach the
+// root, then walk down the root's *current* tree to the element, recording the
+// path ourselves. Returns the current fiber and its ancestors, nearest first.
+function currentAncestors(element) {
+  let fiber = fiberOf(element);
+  while (fiber && fiber.tag !== 3) fiber = fiber.return; // 3 = HostRoot
+  let node = fiber?.stateNode?.current;
+  const path = [];
+  while (node) {
+    if (node.stateNode === element) return [node, ...path.slice().reverse()];
+    if (node.child) {
+      path.push(node);
+      node = node.child;
+      continue;
+    }
+    while (node && !node.sibling) node = path.pop();
+    node = node?.sibling;
+  }
+  return [];
+}
+
 // Returns null when not on the "Add a connection pool" page, otherwise
 // { members: [{ connectionId, grantId }] } in the order the page currently has.
 function readPoolPage() {
   const anchor = document.querySelector(POOL_PAGE_ANCHOR);
-  let fiber = fiberOf(anchor);
-  for (let depth = 0; fiber && depth < 80; depth += 1, fiber = fiber.return) {
+  if (!anchor) return null;
+  const ancestors = currentAncestors(anchor);
+  for (let depth = 0; depth < ancestors.length && depth < 80; depth += 1) {
+    const fiber = ancestors[depth];
     const props = fiber.memoizedProps;
     if (!props || typeof props !== "object" || !("pluginKey" in props) || !("companyId" in props)) continue;
     if (props.connection) return null; // editing an existing pool, not "Add a connection pool"
