@@ -134,6 +134,19 @@ Paperclip does not give plugins a slot or an API on the connection pool pages. T
 
 Because this depends on how Paperclip builds that page, a future Paperclip release may change it. If that happens, the button may stop appearing or fall back to listing all accounts. Please open an issue if you see either.
 
+## Known limitations
+
+### The "← Plugins" link on the edit-pool page
+
+When you open an existing pool (the settings button), Paperclip shows a **← Plugins** back link. Paperclip hard-codes that link to the Plugins list, while ordinary connections go back to their own plugin page. Plugins have no supported way to change it.
+
+As a workaround, this plugin catches clicks on that link, only on pools that belong to this plugin, and opens the **Paperclip Account Pool** page instead. Please note:
+
+- It is a workaround that depends on how Paperclip currently builds that page. A Paperclip update may break it. If it does, the link just goes back to the Plugins list again; nothing else is affected.
+- The link still says "Plugins", and hovering over it still shows the Plugins list address. Only the click is redirected. Ctrl/Cmd-click opens the pool page in a new tab; middle-click is not redirected.
+- The workaround runs only while the plugin's toolbar button is loaded, so it needs the plugin to be installed and enabled.
+- The proper fix belongs in Paperclip itself: the edit-pool page should link back to the pool type's own page, like other connections do.
+
 ## Development
 
 ```sh

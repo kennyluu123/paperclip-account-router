@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
 // Shown in the dialog title so you can tell which UI build the browser loaded.
-const UI_VERSION = "0.4.1";
+const UI_VERSION = "0.4.2";
 
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
@@ -166,7 +166,7 @@ function grantsFromPicker() {
 }
 
 // Returns null when not on a connection pool page (add or edit), otherwise
-// { members: [{ connectionId, grantId }], pickerGrants: [grantId] | null }.
+// { members: [{ connectionId, grantId }], pickerGrants: [grantId] | null, pluginKey }.
 // members: the selected accounts in the order the page currently shows.
 // pickerGrants: the accounts listed by the picker, in on-screen order.
 function readPoolPage() {
@@ -179,7 +179,8 @@ function readPoolPage() {
     if (!props || typeof props !== "object" || !("pluginKey" in props) || !("companyId" in props)) continue;
     const config = poolConfigOf(fiber);
     const pickerGrants = grantsFromPicker();
-    if (!config) return { members: [], pickerGrants };
+    const pluginKey = props.pluginKey;
+    if (!config) return { members: [], pickerGrants, pluginKey };
     // Member id -> binding never changes, so index members from both copies.
     const byMemberId = new Map();
     for (const source of [poolConfigOf(fiber.alternate), config]) {
@@ -187,9 +188,65 @@ function readPoolPage() {
     }
     const list = document.querySelector('ol[aria-label="Connection order"]');
     const fromList = list ? orderFromList(list, byMemberId) : null;
-    return { members: fromList ?? config.members.map(bindingOf), pickerGrants };
+    return { members: fromList ?? config.members.map(bindingOf), pickerGrants, pluginKey };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Workaround: the "← Plugins" back link on the edit-pool page.
+// Paperclip hard-codes that link to the Plugins list (/apps), while other
+// connections go back to their own plugin page. Plugins have no supported way to
+// change it, so we catch clicks on that link (only on pools of this plugin) and
+// open this plugin's "Paperclip Account Pool" page instead. This relies on
+// Paperclip's current markup and may stop working after a Paperclip update; if it
+// does, the link simply goes back to the Plugins list as before.
+// ---------------------------------------------------------------------------
+
+const PLUGIN_KEY = "tailuu.paperclip-account-router";
+const BACK_LINK = 'a[aria-label="Back to Plugins"]';
+
+// Same slug Paperclip gives an AI connection router's page in the Plugins list.
+function routerSlug(pluginKey) {
+  return `ai-router-${Array.from(pluginKey, (ch) => ch.charCodeAt(0).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function poolPageHref(link) {
+  // The link's href already carries the company prefix, e.g. "/TAI/apps".
+  const href = link.getAttribute("href") ?? "";
+  const match = href.match(/^(.*)\/apps\/?$/);
+  if (!match) return null;
+  return `${match[1]}/apps/plugin/${encodeURIComponent(routerSlug(PLUGIN_KEY))}`;
+}
+
+function onBackLinkClick(event) {
+  if (event.defaultPrevented || event.button !== 0) return;
+  const link = event.target instanceof Element ? event.target.closest(BACK_LINK) : null;
+  if (!link) return;
+  if (readPoolPage()?.pluginKey !== PLUGIN_KEY) return; // not one of our pools
+  const target = poolPageHref(link);
+  if (!target) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.metaKey || event.ctrlKey || event.shiftKey) {
+    window.open(target, "_blank", "noopener");
+    return;
+  }
+  // Paperclip uses React Router, which follows history changes on popstate.
+  window.history.pushState(null, "", target);
+  window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+}
+
+let backLinkUsers = 0;
+function useBackLinkRedirect() {
+  useEffect(() => {
+    backLinkUsers += 1;
+    if (backLinkUsers === 1) document.addEventListener("click", onBackLinkClick, true);
+    return () => {
+      backLinkUsers -= 1;
+      if (backLinkUsers === 0) document.removeEventListener("click", onBackLinkClick, true);
+    };
+  }, []);
 }
 
 function sameList(a, b) {
@@ -334,6 +391,7 @@ export function AccountDetailsButton() {
   const close = useCallback(() => setOpen(false), []);
   const companyId = context?.companyId;
   const [page, refreshPage] = usePoolPage();
+  useBackLinkRedirect();
   useEffect(() => { if (!page && open) setOpen(false); }, [page, open]);
   if (!companyId || !page) return null; // only on a connection pool page (add or edit)
 

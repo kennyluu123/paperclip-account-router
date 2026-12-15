@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- On the edit-pool page, the **← Plugins** back link now opens the **Paperclip Account Pool** page instead of the Plugins list. This is a workaround for a Paperclip limitation; see "Known limitations" in the README.
+
 ## 0.4.1
 
 - Show the **Check account details** button when editing an existing pool too, listing the pool's accounts in the order shown on the page.
