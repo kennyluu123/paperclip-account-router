@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- Show the **Check account details** button when editing an existing pool too, listing the pool's accounts in the order shown on the page.
+
 ## 0.4.0
 
 - Renamed the plugin to **Paperclip Account Router** and the pool type to **Paperclip Account Pool**. The plugin ID is now `tailuu.paperclip-account-router`; see the README for upgrading.

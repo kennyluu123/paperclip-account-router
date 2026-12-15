@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
 // Shown in the dialog title so you can tell which UI build the browser loaded.
-const UI_VERSION = "0.4.0";
+const UI_VERSION = "0.4.1";
 
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
@@ -83,7 +83,7 @@ function useConnectionDetails(companyId, open) {
 }
 
 // ---------------------------------------------------------------------------
-// Reading the host "Add a connection pool" page.
+// Reading the host connection pool page ("Add a connection pool" or editing a pool).
 // Paperclip gives plugins no slot or API for that page, so we read its live
 // React state (the draft pool config) from the DOM. Read-only; nothing is changed.
 // ---------------------------------------------------------------------------
@@ -165,7 +165,7 @@ function grantsFromPicker() {
   return grants;
 }
 
-// Returns null when not on the "Add a connection pool" page, otherwise
+// Returns null when not on a connection pool page (add or edit), otherwise
 // { members: [{ connectionId, grantId }], pickerGrants: [grantId] | null }.
 // members: the selected accounts in the order the page currently shows.
 // pickerGrants: the accounts listed by the picker, in on-screen order.
@@ -177,7 +177,6 @@ function readPoolPage() {
     const fiber = ancestors[depth];
     const props = fiber.memoizedProps;
     if (!props || typeof props !== "object" || !("pluginKey" in props) || !("companyId" in props)) continue;
-    if (props.connection) return null; // editing an existing pool, not "Add a connection pool"
     const config = poolConfigOf(fiber);
     const pickerGrants = grantsFromPicker();
     if (!config) return { members: [], pickerGrants };
@@ -336,7 +335,7 @@ export function AccountDetailsButton() {
   const companyId = context?.companyId;
   const [page, refreshPage] = usePoolPage();
   useEffect(() => { if (!page && open) setOpen(false); }, [page, open]);
-  if (!companyId || !page) return null; // only on "Add a connection pool"
+  if (!companyId || !page) return null; // only on a connection pool page (add or edit)
 
   return h(
     "span",

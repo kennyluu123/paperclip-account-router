@@ -4,7 +4,7 @@ A [Paperclip](https://paperclip.ing) plugin that rotates new tasks across a pool
 
 Create a **Paperclip Account Pool**, add the AI accounts you have connected to Paperclip, put them in the order you want, and point your agents at the pool. Each new task gets the next account in the pool. In usage-aware mode, the router skips accounts that are close to their usage limit.
 
-It also adds a **Check account details** button to the "Add a connection pool" page, so you can tell apart accounts that have the same display name, such as two `ChatGPT subscription · Personal` entries.
+It also adds a **Check account details** button to the connection pool pages (adding a new pool and editing an existing one), so you can tell apart accounts that have the same display name, such as two `ChatGPT subscription · Personal` entries.
 
 ## Features
 
@@ -130,7 +130,7 @@ Earlier versions of this plugin were called **Codex Subscription Router** and on
 
 ## How "Check account details" works
 
-Paperclip does not give plugins a slot or an API on the "Add a connection pool" page. To show the accounts in the same order as the page, the button reads the page that is already on screen: the picker rows, the Order list and the draft pool. It only reads and never changes the page. The account details come from the normal Paperclip AI connections API, using your own browser session.
+Paperclip does not give plugins a slot or an API on the connection pool pages. To show the accounts in the same order as the page, the button reads the page that is already on screen: the picker rows, the Order list and the draft pool. It only reads and never changes the page. The account details come from the normal Paperclip AI connections API, using your own browser session.
 
 Because this depends on how Paperclip builds that page, a future Paperclip release may change it. If that happens, the button may stop appearing or fall back to listing all accounts. Please open an issue if you see either.
 
