@@ -50,7 +50,7 @@ Keep this folder in place after installing. Paperclip reads the plugin from it.
 
 ### 2. Install the plugin in Paperclip
 
-**From the web app:** open **Instance settings → Plugins**, choose to install a local plugin, and enter the absolute path of the folder from step 1.
+**From the web app:** open **Settings → System plugins**, choose to install a local plugin, and enter the absolute path of the folder from step 1.
 
 **From the terminal:** sign in to the Paperclip CLI as an instance admin, then install from the local path:
 
@@ -165,14 +165,6 @@ Click the button again after you change the selection or the order to refresh th
 > ```
 >
 > Review the commands it runs. Installing a plugin and changing instance settings require instance admin rights.
-
-## Upgrading from "Codex Subscription Router"
-
-Earlier versions of this plugin were called **Codex Subscription Router** and only supported Codex subscriptions. Version 0.4.0 has a new plugin ID, so Paperclip treats it as a different plugin:
-
-1. Uninstall **Codex Subscription Router**.
-2. Install **Paperclip Account Router** as described above.
-3. Recreate your pools under **Paperclip Account Pool** and point your agents at the new pools.
 
 ## How "Check account details" works
 

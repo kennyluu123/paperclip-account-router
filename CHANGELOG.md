@@ -3,6 +3,7 @@
 ## Unreleased
 
 - README: new **Using the plugin** section (finding the plugin, connecting AI accounts, creating and editing a pool, Check account details). Fixed the sidebar name: it is **Plugins**, not "Apps".
+- README: install path in the web app is now **Settings → System plugins**. Removed the "Upgrading from Codex Subscription Router" section.
 
 ## 0.4.3
 
@@ -18,7 +19,7 @@
 
 ## 0.4.0
 
-- Renamed the plugin to **Paperclip Account Router** and the pool type to **Paperclip Account Pool**. The plugin ID is now `tailuu.paperclip-account-router`; see the README for upgrading.
+- Renamed the plugin to **Paperclip Account Router** and the pool type to **Paperclip Account Pool**. The plugin ID is now `tailuu.paperclip-account-router`.
 - The router now accepts every provider Paperclip allows in a pool (OpenAI, Anthropic, xAI, OpenRouter), with subscriptions or API keys. Previously only Codex subscriptions were used.
 - Renamed the toolbar button to **Check account details**.
 - Before any account is selected, the details dialog lists accounts in the same order as the picker on the page.
