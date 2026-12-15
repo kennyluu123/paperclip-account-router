@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.4.4
 
+- New plugin icon: the same two arrows, 2px thick, in Paperclip's bubblegum-sky colours (sky blue and pink) on Paperclip's black. Paperclip gives every connection router the same grey icon, so the plugin swaps it in the page; see "Known limitations" in the README. The icon file is `assets/icon.svg`.
 - README: new **Using the plugin** section (finding the plugin, connecting AI accounts, creating and editing a pool, Check account details). Fixed the sidebar name: it is **Plugins**, not "Apps".
 - README: install path in the web app is now **Settings → System plugins**. Removed the "Upgrading from Codex Subscription Router" section.
 
