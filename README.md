@@ -92,15 +92,61 @@ The response should include `enableAiConnectionRouters: true`. Reload the page a
 
 **Web app:** if your Paperclip build shows **AI connection routers** under **Instance settings → Experimental**, you can switch it on there instead.
 
-### 4. Create a pool
-
-1. Open **Apps** and choose **Paperclip Account Pool**, then **Add a connection pool**.
-2. Select the accounts to include. Click **Check account details** in the top bar if you need to see which account is which.
-3. On the **Order** step, arrange the accounts in the order you want them used.
-4. Choose **Round robin** or **Usage aware**, set the usage threshold, and save.
-5. In each agent's settings, choose the pool as its AI connection.
+### 4. Reload the browser
 
 After installing or upgrading the plugin, reload any open Paperclip tabs (Ctrl+Shift+R). A tab that was already open keeps running the previous plugin UI until it is reloaded. The **Check account details** dialog shows the UI version next to its title, so you can confirm which version the browser loaded.
+
+## Using the plugin
+
+The menu and button names below are the ones Paperclip `2026.1214.0` shows. Other Paperclip versions may word them differently.
+
+### Find the plugin
+
+In the left sidebar, under **Company**, click **Plugins**. Find **Paperclip Account Pool** on that page and open it. This page lists your pools and has the **Add a connection pool** button.
+
+If **Paperclip Account Pool** is missing, check that the plugin is installed and that AI connection routers are turned on (installation steps 2 and 3).
+
+### Connect your AI accounts
+
+A pool can only use AI accounts that are already connected to Paperclip.
+
+1. Click **Plugins** in the left sidebar.
+2. Choose the provider (for example **OpenAI**, **Anthropic** or **Grok**) and connect the account, with a subscription sign-in or an API key.
+3. Repeat for every account you want in a pool. Several accounts from the same provider are fine.
+
+While you edit a pool, the **+ Add connections** picker also has a **Connect a new account** link that opens **Plugins** in a new tab.
+
+Accounts on the same plan often get the same display name, such as two `ChatGPT subscription · Personal` entries. Use [Check account details](#check-account-details) to tell them apart.
+
+### Create a pool
+
+1. On the **Paperclip Account Pool** page, click **Add a connection pool**.
+2. Select the accounts to include. Click **Check account details** in the top bar if you need to see which account is which.
+3. Click **Continue**. On the **Order** step, use the up and down arrows to put the accounts in the order you want them used.
+4. Optional: turn on **Skip connections near their usage limit** (usage-aware mode) and set the **Skip at** percentage. Leave it off for plain round robin.
+5. Click **Create pool**.
+6. In each agent's settings, choose the pool as its AI connection.
+
+### Edit a pool
+
+1. On the **Paperclip Account Pool** page, open the pool with its settings button.
+2. To add accounts, click **+ Add connections**, select the accounts, then click **Done**.
+3. To change the order, use the up and down arrows in the list.
+4. Click **Save changes**. Added accounts and a new order are not saved until you do.
+
+The **← Plugins** link at the top of this page takes you back to the **Paperclip Account Pool** page. See [Known limitations](#known-limitations).
+
+### Check account details
+
+The **Check account details** button sits in the top bar of both pool pages: **Add a connection pool** and the edit page of an existing pool. It opens a table with the account email or label, provider, type, owner and pool membership of each account. API keys are never shown.
+
+The table follows what is on screen:
+
+- **New pool, nothing selected yet:** every account, in the same order as the picker. If you have typed in the search box, only the rows currently shown.
+- **New pool, accounts selected:** only the selected accounts, in pool order, including after you reorder them on the **Order** step.
+- **Editing a pool:** the accounts in the pool, in the order currently shown, including accounts you just added with **+ Add connections** and changes you have not saved yet.
+
+Click the button again after you change the selection or the order to refresh the table.
 
 ## Installing with an AI assistant
 
