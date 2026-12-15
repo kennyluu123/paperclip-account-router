@@ -1,0 +1,33 @@
+# Changelog
+
+## 0.4.0
+
+- Renamed the plugin to **Paperclip Account Router** and the pool type to **Paperclip Account Pool**. The plugin ID is now `tailuu.paperclip-account-router`; see the README for upgrading.
+- The router now accepts every provider Paperclip allows in a pool (OpenAI, Anthropic, xAI, OpenRouter), with subscriptions or API keys. Previously only Codex subscriptions were used.
+- Renamed the toolbar button to **Check account details**.
+- Before any account is selected, the details dialog lists accounts in the same order as the picker on the page.
+- Added README, MIT license, and router tests.
+
+## 0.3.3
+
+- Show the UI version in the details dialog title.
+
+## 0.3.2
+
+- On the Order step, take the order from the rows shown on screen.
+
+## 0.3.1
+
+- Read the live pool order so the dialog stays correct after reordering.
+
+## 0.3.0
+
+- Show the details button only on the "Add a connection pool" page, and list only the selected connections, in pool order.
+
+## 0.2.0
+
+- Added the Connection details toolbar button.
+
+## 0.1.0
+
+- Initial Codex subscription router.

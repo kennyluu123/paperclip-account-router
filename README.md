@@ -1,0 +1,156 @@
+# Paperclip Account Router
+
+A [Paperclip](https://paperclip.ing) plugin that rotates new tasks across a pool of AI accounts.
+
+Create a **Paperclip Account Pool**, add the AI accounts you have connected to Paperclip, put them in the order you want, and point your agents at the pool. Each new task gets the next account in the pool. In usage-aware mode, the router skips accounts that are close to their usage limit.
+
+It also adds a **Check account details** button to the "Add a connection pool" page, so you can tell apart accounts that have the same display name, such as two `ChatGPT subscription · Personal` entries.
+
+## Features
+
+- **Round robin:** each new task uses the next account in pool order.
+- **Usage aware:** same rotation, but skips accounts at or above the pool's usage threshold, or that the provider reports as out of quota. When every account is over its limit, the task waits until the earliest reset.
+- **Task pinning:** a task keeps the account it started with. Paperclip handles the pinning; the router respects it.
+- **Check account details:** a table showing the account email or label, provider, type, owner and pool membership of each connection.
+  - Before you select anything, it lists every account in the same order as the picker on the page.
+  - After you select accounts, it lists only those accounts, in pool order, including after you reorder them on the Order step.
+  - API keys are never shown.
+
+## Supported providers
+
+The router accepts any account that Paperclip allows in a connection pool. Before calling the router, Paperclip removes accounts that cannot run on the task's agent, so the router only chooses among accounts that will work.
+
+| Provider | Account types | Runs on |
+| --- | --- | --- |
+| OpenAI | ChatGPT subscription, API key | Codex |
+| Anthropic | Claude subscription, API key | Claude (ACP) |
+| xAI | Grok subscription, API key | Grok (ACP) |
+| OpenRouter | API key | OpenCode |
+
+Google and GitHub Copilot accounts are listed in the pool picker, but Paperclip does not currently map them to a pool harness, so they are skipped when a task is routed.
+
+## Requirements
+
+- A Paperclip instance with AI connection routers (version `2026.1214.0` or later).
+- Node.js `24.11` or later.
+- An instance admin (board user) to install the plugin and turn on the experimental setting.
+- The plugin folder on the same machine as the Paperclip server. Paperclip loads local plugins straight from that folder.
+
+## Installation
+
+### 1. Download the plugin
+
+```sh
+git clone https://github.com/OWNER/paperclip-account-router.git
+cd paperclip-account-router
+npm install
+```
+
+Keep this folder in place after installing. Paperclip reads the plugin from it.
+
+### 2. Install the plugin in Paperclip
+
+**From the web app:** open **Instance settings → Plugins**, choose to install a local plugin, and enter the absolute path of the folder from step 1.
+
+**From the terminal:** sign in to the Paperclip CLI as an instance admin, then install from the local path:
+
+```sh
+npx paperclipai auth login --api-base <your Paperclip URL>
+npx paperclipai plugin install /absolute/path/to/paperclip-account-router --local
+npx paperclipai plugin list
+```
+
+The plugin should appear as **Paperclip Account Router** with status `ready`.
+
+### 3. Turn on AI connection routers
+
+Connection pools are an experimental Paperclip feature and are off by default. An instance admin can turn them on in any of these ways.
+
+**Paperclip CLI**
+
+```sh
+npx paperclipai instance settings:experimental:update --payload-json '{"enableAiConnectionRouters":true}'
+npx paperclipai instance settings:experimental
+```
+
+The second command should show `"enableAiConnectionRouters": true`.
+
+**Browser DevTools (F12) → Console**
+
+Sign in to Paperclip as an instance admin, open DevTools with F12, select the **Console** tab, and run:
+
+```js
+await fetch("/api/instance/settings/experimental", {
+  method: "PATCH",
+  credentials: "include",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ enableAiConnectionRouters: true }),
+}).then((res) => res.json());
+```
+
+The response should include `enableAiConnectionRouters: true`. Reload the page afterwards.
+
+**Web app:** if your Paperclip build shows **AI connection routers** under **Instance settings → Experimental**, you can switch it on there instead.
+
+### 4. Create a pool
+
+1. Open **Apps** and choose **Paperclip Account Pool**, then **Add a connection pool**.
+2. Select the accounts to include. Click **Check account details** in the top bar if you need to see which account is which.
+3. On the **Order** step, arrange the accounts in the order you want them used.
+4. Choose **Round robin** or **Usage aware**, set the usage threshold, and save.
+5. In each agent's settings, choose the pool as its AI connection.
+
+After installing or upgrading the plugin, reload any open Paperclip tabs (Ctrl+Shift+R). A tab that was already open keeps running the previous plugin UI until it is reloaded. The **Check account details** dialog shows the UI version next to its title, so you can confirm which version the browser loaded.
+
+## Installing with an AI assistant
+
+> **Note:** You can ask an AI coding agent with terminal access to do the setup for you. It needs to run commands as a Paperclip instance admin. Example prompt:
+>
+> ```text
+> Install the Paperclip plugin from https://github.com/OWNER/paperclip-account-router on this machine:
+> 1. Clone it to a permanent folder and run `npm install` there.
+> 2. Install it as a local plugin with `npx paperclipai plugin install <absolute path> --local`,
+>    then confirm with `npx paperclipai plugin list` that "Paperclip Account Router" is ready.
+> 3. Enable AI connection routers with
+>    `npx paperclipai instance settings:experimental:update --payload-json '{"enableAiConnectionRouters":true}'`
+>    and confirm with `npx paperclipai instance settings:experimental`.
+> If a command fails because I am not signed in, ask me to run
+> `npx paperclipai auth login --api-base <my Paperclip URL>` first. Do not change any other settings.
+> ```
+>
+> Review the commands it runs. Installing a plugin and changing instance settings require instance admin rights.
+
+## Upgrading from "Codex Subscription Router"
+
+Earlier versions of this plugin were called **Codex Subscription Router** and only supported Codex subscriptions. Version 0.4.0 has a new plugin ID, so Paperclip treats it as a different plugin:
+
+1. Uninstall **Codex Subscription Router**.
+2. Install **Paperclip Account Router** as described above.
+3. Recreate your pools under **Paperclip Account Pool** and point your agents at the new pools.
+
+## How "Check account details" works
+
+Paperclip does not give plugins a slot or an API on the "Add a connection pool" page. To show the accounts in the same order as the page, the button reads the page that is already on screen: the picker rows, the Order list and the draft pool. It only reads and never changes the page. The account details come from the normal Paperclip AI connections API, using your own browser session.
+
+Because this depends on how Paperclip builds that page, a future Paperclip release may change it. If that happens, the button may stop appearing or fall back to listing all accounts. Please open an issue if you see either.
+
+## Development
+
+```sh
+npm install
+npm test
+```
+
+| File | Purpose |
+| --- | --- |
+| `manifest.js` | Plugin manifest: ID, capabilities, router name and UI slot. |
+| `worker.js` | Plugin worker; forwards routing requests to the router. |
+| `router.js` | Routing logic (round robin and usage aware). |
+| `ui/index.js` | The **Check account details** button and dialog. Plain ESM, no build step. |
+| `test/` | Router tests (`node --test`). |
+
+After changing the code, reinstall or upgrade the plugin in Paperclip and reload the browser tab.
+
+## License
+
+[MIT](LICENSE)

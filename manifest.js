@@ -1,24 +1,24 @@
 export default {
-  id: "tailuu.codex-subscription-router",
+  id: "tailuu.paperclip-account-router",
   apiVersion: 1,
-  version: "0.3.3",
-  displayName: "Codex Subscription Router",
-  description: "Rotate new tasks across connected Codex subscriptions.",
+  version: "0.4.0",
+  displayName: "Paperclip Account Router",
+  description: "Rotate new tasks across a pool of AI accounts (Codex, Claude, Grok, OpenRouter), with optional usage checks.",
   author: "TaiLuu",
   categories: ["connector", "ui"],
   capabilities: ["ai.connections.route", "ui.action.register"],
   entrypoints: { worker: "worker.js", ui: "ui" },
   aiConnectionRouter: {
-    name: "Codex subscription pool",
-    description: "Rotate Codex subscriptions per task, with optional usage checks.",
+    name: "Paperclip Account Pool",
+    description: "Rotate AI accounts per task across any supported provider, with optional usage checks.",
   },
   ui: {
     slots: [
       {
         type: "globalToolbarButton",
-        id: "connection-details-button",
-        displayName: "Connection details",
-        exportName: "ConnectionDetailsButton",
+        id: "account-details-button",
+        displayName: "Check account details",
+        exportName: "AccountDetailsButton",
       },
     ],
   },

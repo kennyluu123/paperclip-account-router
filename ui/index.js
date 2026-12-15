@@ -5,13 +5,15 @@ import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
 // Shown in the dialog title so you can tell which UI build the browser loaded.
-const UI_VERSION = "0.3.3";
+const UI_VERSION = "0.4.0";
 
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
   anthropic: { name: "Anthropic", subscription: "Claude subscription" },
-  google: { name: "Google", subscription: "Antigravity account" },
+  xai: { name: "xAI", subscription: "Grok subscription" },
   openrouter: { name: "OpenRouter", subscription: "Subscription" },
+  google: { name: "Google", subscription: "Antigravity account" },
+  github: { name: "GitHub Copilot", subscription: "Subscription" },
 };
 
 function providerName(provider) {
@@ -148,8 +150,25 @@ function orderFromList(list, byMemberId) {
   return members;
 }
 
+// On the Connections step the picker renders one <label> per account, keyed by
+// the account grant id, in the order shown on screen (after any search filter).
+function grantsFromPicker() {
+  const search = document.querySelector('input[aria-label="Search connections"]');
+  const list = search?.parentElement?.nextElementSibling;
+  if (!list) return null;
+  const grants = [];
+  for (const row of list.children) {
+    if (row.tagName !== "LABEL") continue; // the "no connections" placeholder
+    const key = fiberOf(row)?.key;
+    if (key != null) grants.push(String(key));
+  }
+  return grants;
+}
+
 // Returns null when not on the "Add a connection pool" page, otherwise
-// { members: [{ connectionId, grantId }] } in the order the page currently shows.
+// { members: [{ connectionId, grantId }], pickerGrants: [grantId] | null }.
+// members: the selected accounts in the order the page currently shows.
+// pickerGrants: the accounts listed by the picker, in on-screen order.
 function readPoolPage() {
   const anchor = document.querySelector(POOL_PAGE_ANCHOR);
   if (!anchor) return null;
@@ -160,7 +179,8 @@ function readPoolPage() {
     if (!props || typeof props !== "object" || !("pluginKey" in props) || !("companyId" in props)) continue;
     if (props.connection) return null; // editing an existing pool, not "Add a connection pool"
     const config = poolConfigOf(fiber);
-    if (!config) return { members: [] };
+    const pickerGrants = grantsFromPicker();
+    if (!config) return { members: [], pickerGrants };
     // Member id -> binding never changes, so index members from both copies.
     const byMemberId = new Map();
     for (const source of [poolConfigOf(fiber.alternate), config]) {
@@ -168,14 +188,20 @@ function readPoolPage() {
     }
     const list = document.querySelector('ol[aria-label="Connection order"]');
     const fromList = list ? orderFromList(list, byMemberId) : null;
-    return { members: fromList ?? config.members.map(bindingOf) };
+    return { members: fromList ?? config.members.map(bindingOf), pickerGrants };
   }
   return null;
 }
 
+function sameList(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((value, i) => value === b[i]);
+}
+
 function sameMembers(a, b) {
   if (a === b) return true;
-  if (!a || !b || a.members.length !== b.members.length) return false;
+  if (!a || !b || a.members.length !== b.members.length || !sameList(a.pickerGrants, b.pickerGrants)) return false;
   return a.members.every((m, i) => m.connectionId === b.members[i].connectionId && m.grantId === b.members[i].grantId);
 }
 
@@ -193,14 +219,33 @@ function usePoolPage() {
   return [page, refresh];
 }
 
+// view: "selected" (accounts picked for the pool, in pool order),
+// "list" (nothing picked yet; accounts in the picker's on-screen order),
+// "all" (no picker on screen; every account from the API).
 function visibleConnections(connections, page) {
   const members = page?.members ?? [];
-  if (!members.length) return { rows: connections, filtered: false };
-  const rows = members.map((m) =>
-    connections.find((c) => c.id === m.connectionId && (!m.grantId || !c.grantId || c.grantId === m.grantId))
-      ?? connections.find((c) => c.id === m.connectionId)
-      ?? { id: `${m.connectionId}:${m.grantId}`, name: "Connection unavailable" });
-  return { rows, filtered: true };
+  if (members.length) {
+    const rows = members.map((m) =>
+      connections.find((c) => c.id === m.connectionId && (!m.grantId || !c.grantId || c.grantId === m.grantId))
+        ?? connections.find((c) => c.id === m.connectionId)
+        ?? { id: `${m.connectionId}:${m.grantId}`, name: "Account unavailable" });
+    return { rows, view: "selected" };
+  }
+  const grants = page?.pickerGrants;
+  if (grants && connections.length) {
+    const byGrant = new Map(connections.filter((c) => c.grantId).map((c) => [String(c.grantId), c]));
+    const rows = grants.map((g) => byGrant.get(g)).filter(Boolean);
+    // Fall back to the API order if the picker shows accounts we could not match.
+    if (rows.length === grants.length) return { rows, view: "list" };
+  }
+  return { rows: connections, view: "all" };
+}
+
+function summary(view, count) {
+  const plural = count === 1 ? "" : "s";
+  if (view === "selected") return `Showing the ${count} selected account${plural} in pool order.`;
+  if (view === "list") return `Nothing selected yet, so the ${count} account${plural} in the list are shown in the same order as the list.`;
+  return "Nothing selected yet, so all accounts are shown.";
 }
 
 const cell = { padding: "6px 10px", textAlign: "left", verticalAlign: "top", whiteSpace: "nowrap" };
@@ -216,13 +261,9 @@ function DetailsTable({ connections, pools }) {
       header.map((label) => h("th", { key: label, style: headCell }, label)))),
     h("tbody", null, connections.map((c, index) => {
       const inPools = membership.get(c.id) ?? [];
-      const isCodexSub = c.provider === "openai" && c.method === "subscription";
       return h("tr", {
         key: `${c.id}:${c.grantId ?? index}`,
-        style: {
-          borderBottom: "1px solid hsl(var(--border, 0 0% 50%) / 0.3)",
-          background: isCodexSub ? "hsl(var(--accent, 0 0% 50%) / 0.35)" : undefined,
-        },
+        style: { borderBottom: "1px solid hsl(var(--border, 0 0% 50%) / 0.3)" },
       },
         h("td", { style: cell }, String(index + 1)),
         h("td", { style: cell }, c.name ?? "—"),
@@ -240,7 +281,7 @@ function DetailsTable({ connections, pools }) {
 
 function DetailsDialog({ companyId, page, onClose }) {
   const { loading, error, connections, pools, poolsError, reload } = useConnectionDetails(companyId, true);
-  const { rows, filtered } = visibleConnections(connections, page);
+  const { rows, view } = visibleConnections(connections, page);
 
   useEffect(() => {
     const onKey = (event) => { if (event.key === "Escape") onClose(); };
@@ -249,18 +290,18 @@ function DetailsDialog({ companyId, page, onClose }) {
   }, [onClose]);
 
   const body = error
-    ? h("p", { className: "text-sm text-destructive" }, `Could not load connections: ${error}`)
+    ? h("p", { className: "text-sm text-destructive" }, `Could not load accounts: ${error}`)
     : loading && !connections.length
       ? h("p", { className: "text-sm text-muted-foreground" }, "Loading…")
       : rows.length
         ? h(DetailsTable, { connections: rows, pools })
-        : h("p", { className: "text-sm text-muted-foreground" }, "No AI connections found.");
+        : h("p", { className: "text-sm text-muted-foreground" }, "No AI accounts found.");
 
   return createPortal(
     h("div", {
       role: "dialog",
       "aria-modal": "true",
-      "aria-label": "AI connection details",
+      "aria-label": "Account details",
       className: "fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4",
       onClick: onClose,
     },
@@ -270,16 +311,14 @@ function DetailsDialog({ companyId, page, onClose }) {
         onClick: (event) => event.stopPropagation(),
       },
         h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 8 } },
-          h("h2", { className: "text-base font-semibold" }, "AI connection details ", h("span", { className: "text-xs font-normal text-muted-foreground" }, `UI v${UI_VERSION}`)),
+          h("h2", { className: "text-base font-semibold" }, "Account details ", h("span", { className: "text-xs font-normal text-muted-foreground" }, `UI v${UI_VERSION}`)),
           h("div", { style: { display: "flex", gap: 8 } },
             h("button", { type: "button", className: "rounded-md border px-2 py-1 text-xs", onClick: () => void reload(), disabled: loading }, loading ? "Loading…" : "Refresh"),
             h("button", { type: "button", className: "rounded-md border px-2 py-1 text-xs", onClick: onClose }, "Close"),
           ),
         ),
         h("p", { className: "text-xs text-muted-foreground", style: { marginBottom: 12 } },
-          filtered
-            ? `Showing the ${rows.length} selected connection${rows.length === 1 ? "" : "s"} in pool order. Highlighted rows are ChatGPT (Codex) subscriptions. API keys are never shown.`
-            : "Nothing selected yet, so all connections are shown in the same order as the list. Highlighted rows are ChatGPT (Codex) subscriptions. API keys are never shown."),
+          `${summary(view, rows.length)} API keys are never shown.`),
         body,
         poolsError
           ? h("p", { className: "text-xs text-muted-foreground", style: { marginTop: 8 } }, `Pool membership unavailable: ${poolsError}`)
@@ -290,7 +329,7 @@ function DetailsDialog({ companyId, page, onClose }) {
   );
 }
 
-export function ConnectionDetailsButton() {
+export function AccountDetailsButton() {
   const context = useHostContext();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -305,9 +344,9 @@ export function ConnectionDetailsButton() {
     h("button", {
       type: "button",
       className: "inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium hover:bg-accent",
-      title: "Show which account each selected connection belongs to",
+      title: "Show which account each connection belongs to, in the order shown on this page",
       onClick: () => { refreshPage(); setOpen(true); },
-    }, "Connection details"),
+    }, "Check account details"),
     open ? h(DetailsDialog, { companyId, page, onClose: close }) : null,
   );
 }
