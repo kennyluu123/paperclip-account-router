@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
 // Shown in the dialog title so you can tell which UI build the browser loaded.
-const UI_VERSION = "0.4.4";
+const UI_VERSION = "0.4.5";
 
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
@@ -271,7 +271,7 @@ function useBackLinkRedirect() {
 
 const DEFAULT_ROUTER_ICON = 'img[src$="/brands/apps/connection-pool.svg"]';
 const ICON_BACKGROUND = "#18181b";
-const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="24" height="24" fill="#18181b"/><path stroke="#8bd4ff" d="m17 2 4 4-4 4M3 11V8a2 2 0 0 1 2-2h16"/><path stroke="#ff51bf" d="M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3"/></svg>';
+const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="21" y1="2" x2="3" y2="22"><stop offset="0" stop-color="#8bd4ff"/><stop offset="1" stop-color="#ff51bf"/></linearGradient></defs><rect width="24" height="24" fill="#18181b"/><path stroke="url(#g)" d="m17 2 4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3"/></svg>';
 const ICON_URL = `data:image/svg+xml,${encodeURIComponent(ICON_SVG)}`;
 const OUR_SLUG = routerSlug(PLUGIN_KEY);
 

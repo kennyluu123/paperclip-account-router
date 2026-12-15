@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+- Plugin icon: both arrows now share one diagonal gradient, sky blue (top right) to pink (bottom left), instead of one colour per arrow.
+
 ## 0.4.4
 
 - New plugin icon: the same two arrows, 2px thick, in Paperclip's bubblegum-sky colours (sky blue and pink) on Paperclip's black. Paperclip gives every connection router the same grey icon, so the plugin swaps it in the page; see "Known limitations" in the README. The icon file is `assets/icon.svg`.
