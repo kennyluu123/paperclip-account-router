@@ -185,14 +185,6 @@ As a workaround, this plugin catches clicks on that link, only on pools that bel
 - The workaround runs only while the plugin's toolbar button is loaded, so it needs the plugin to be installed and enabled.
 - The proper fix belongs in Paperclip itself: the edit-pool page should link back to the pool type's own page, like other connections do.
 
-### The plugin icon
-
-Paperclip gives every AI connection router plugin the same grey two-arrow icon, and the plugin manifest has no field for a custom icon. As a workaround, this plugin replaces that icon in the page with its own (`assets/icon.svg`), only where the icon belongs to this plugin. Please note:
-
-- Like the back link, it depends on how Paperclip currently builds its pages. A Paperclip update may break it; if it does, the default grey icon simply shows again.
-- It runs only while the plugin's toolbar button is loaded, so the default icon can flash for a moment before it is replaced.
-- The proper fix belongs in Paperclip itself: router plugins should be able to declare their own icon.
-
 ## Development
 
 ```sh
@@ -205,8 +197,7 @@ npm test
 | `manifest.js` | Plugin manifest: ID, capabilities, router name and UI slot. |
 | `worker.js` | Plugin worker; forwards routing requests to the router. |
 | `router.js` | Routing logic (round robin and usage aware). |
-| `ui/index.js` | The **Check account details** button and dialog, plus the back-link and icon workarounds. Plain ESM, no build step. |
-| `assets/icon.svg` | The plugin icon. |
+| `ui/index.js` | The **Check account details** button and dialog. Plain ESM, no build step. |
 | `test/` | Router tests (`node --test`). |
 
 After changing the code, reinstall or upgrade the plugin in Paperclip and reload the browser tab.

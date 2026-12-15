@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useHostContext } from "@paperclipai/plugin-sdk/ui";
 
 // Shown in the dialog title so you can tell which UI build the browser loaded.
-const UI_VERSION = "0.4.5";
+const UI_VERSION = "0.4.3";
 
 const PROVIDERS = {
   openai: { name: "OpenAI", subscription: "ChatGPT subscription" },
@@ -259,91 +259,6 @@ function useBackLinkRedirect() {
   }, []);
 }
 
-// ---------------------------------------------------------------------------
-// Workaround: this plugin's icon.
-// Paperclip gives every AI connection router the same grey two-arrow icon
-// (/brands/apps/connection-pool.svg) and the manifest has no icon field. So we
-// swap that image, only where it belongs to this plugin, for our own version
-// (assets/icon.svg): same arrows, 2px thick, bubblegum-sky colours on Paperclip's
-// black. Like the back link, this relies on Paperclip's current markup; if it
-// stops working, the default icon simply shows again.
-// ---------------------------------------------------------------------------
-
-const DEFAULT_ROUTER_ICON = 'img[src$="/brands/apps/connection-pool.svg"]';
-const ICON_BACKGROUND = "#18181b";
-const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="21" y1="2" x2="3" y2="22"><stop offset="0" stop-color="#8bd4ff"/><stop offset="1" stop-color="#ff51bf"/></linearGradient></defs><rect width="24" height="24" fill="#18181b"/><path stroke="url(#g)" d="m17 2 4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4m14-1v3a2 2 0 0 1-2 2H3"/></svg>';
-const ICON_URL = `data:image/svg+xml,${encodeURIComponent(ICON_SVG)}`;
-const OUR_SLUG = routerSlug(PLUGIN_KEY);
-
-// The router plugin a value refers to, or null. Looks at the shapes Paperclip
-// uses: an app definition (slug / aiConnectionRouter.pluginKey), a pool
-// connection (config.aiRouter.pluginKey / config.sourceTemplateKey), or a
-// plain pluginKey.
-function routerKeyIn(value, depth = 0) {
-  if (!value || typeof value !== "object" || depth > 2) return null;
-  if (typeof value.slug === "string" && value.slug.startsWith("ai-router-")) return value.slug;
-  const direct = value.aiConnectionRouter?.pluginKey ?? value.config?.aiRouter?.pluginKey ?? value.aiRouter?.pluginKey;
-  if (typeof direct === "string") return routerSlug(direct);
-  const template = value.config?.sourceTemplateKey;
-  if (typeof template === "string" && template.startsWith("ai-router-")) return template;
-  if (typeof value.pluginKey === "string" && depth === 0) return routerSlug(value.pluginKey);
-  if (Array.isArray(value)) return null; // a list of apps says nothing about this image
-  for (const key of Object.keys(value).slice(0, 40)) {
-    if (key === "children" || key.startsWith("_")) continue;
-    const found = routerKeyIn(value[key], depth + 1);
-    if (found) return found;
-  }
-  return null;
-}
-
-// Is this default router icon one of ours? The nearest component that names a
-// router plugin decides. With none, fall back to the page: this plugin's own
-// page, or a pool page of this plugin.
-function isOurIcon(img) {
-  for (let fiber = fiberOf(img), i = 0; fiber && i < 40; fiber = fiber.return, i += 1) {
-    const found = routerKeyIn(fiber.memoizedProps);
-    if (found) return found === OUR_SLUG;
-  }
-  if (window.location.pathname.includes(`/${OUR_SLUG}`)) return true;
-  return readPoolPage()?.pluginKey === PLUGIN_KEY;
-}
-
-function swapIcons() {
-  for (const img of document.querySelectorAll(DEFAULT_ROUTER_ICON)) {
-    if (!isOurIcon(img)) continue;
-    img.src = ICON_URL;
-    // The icon sits in a rounded grey tile; make the tile black to match.
-    const tile = img.parentElement;
-    if (tile && tile.tagName === "SPAN" && tile.className.includes("bg-muted")) tile.style.backgroundColor = ICON_BACKGROUND;
-  }
-}
-
-let iconUsers = 0;
-let iconObserver = null;
-let iconFrame = 0;
-function useOurIcon() {
-  useEffect(() => {
-    iconUsers += 1;
-    if (iconUsers === 1) {
-      swapIcons();
-      iconObserver = new MutationObserver(() => {
-        if (iconFrame) return;
-        iconFrame = requestAnimationFrame(() => { iconFrame = 0; swapIcons(); });
-      });
-      iconObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
-    }
-    return () => {
-      iconUsers -= 1;
-      if (iconUsers === 0) {
-        iconObserver?.disconnect();
-        iconObserver = null;
-        if (iconFrame) cancelAnimationFrame(iconFrame);
-        iconFrame = 0;
-      }
-    };
-  }, []);
-}
-
 function sameList(a, b) {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
@@ -487,7 +402,6 @@ export function AccountDetailsButton() {
   const companyId = context?.companyId;
   const [page, refreshPage] = usePoolPage();
   useBackLinkRedirect();
-  useOurIcon();
   useEffect(() => { if (!page && open) setOpen(false); }, [page, open]);
   if (!companyId || !page) return null; // only on a connection pool page (add or edit)
 
