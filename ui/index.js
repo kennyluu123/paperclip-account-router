@@ -77,6 +77,78 @@ function useConnectionDetails(companyId, open) {
   return { ...state, reload: load };
 }
 
+// ---------------------------------------------------------------------------
+// Reading the host "Add a connection pool" page.
+// Paperclip gives plugins no slot or API for that page, so we read its live
+// React state (the draft pool config) from the DOM. Read-only; nothing is changed.
+// ---------------------------------------------------------------------------
+
+const POOL_PAGE_ANCHOR = 'input[aria-label="Search connections"], ol[aria-label="Connection order"]';
+
+function fiberOf(element) {
+  if (!element) return null;
+  const key = Object.keys(element).find((k) => k.startsWith("__reactFiber$"));
+  return key ? element[key] : null;
+}
+
+function isPoolConfig(value) {
+  return value && typeof value === "object" && Array.isArray(value.members) && "thresholdPercent" in value && "mode" in value;
+}
+
+// Returns null when not on the "Add a connection pool" page, otherwise
+// { members: [{ connectionId, grantId }] } in the order the page currently has.
+function readPoolPage() {
+  const anchor = document.querySelector(POOL_PAGE_ANCHOR);
+  let fiber = fiberOf(anchor);
+  for (let depth = 0; fiber && depth < 80; depth += 1, fiber = fiber.return) {
+    const props = fiber.memoizedProps;
+    if (!props || typeof props !== "object" || !("pluginKey" in props) || !("companyId" in props)) continue;
+    if (props.connection) return null; // editing an existing pool, not "Add a connection pool"
+    for (let hook = fiber.memoizedState, i = 0; hook && i < 200; hook = hook.next, i += 1) {
+      if (isPoolConfig(hook.memoizedState)) {
+        return {
+          members: hook.memoizedState.members.map((m) => ({
+            connectionId: m?.binding?.connectionId,
+            grantId: m?.binding?.grantId,
+          })),
+        };
+      }
+    }
+    return { members: [] };
+  }
+  return null;
+}
+
+function sameMembers(a, b) {
+  if (a === b) return true;
+  if (!a || !b || a.members.length !== b.members.length) return false;
+  return a.members.every((m, i) => m.connectionId === b.members[i].connectionId && m.grantId === b.members[i].grantId);
+}
+
+function usePoolPage() {
+  const [page, setPage] = useState(() => readPoolPage());
+  useEffect(() => {
+    const tick = () => {
+      const next = readPoolPage();
+      setPage((prev) => (sameMembers(prev, next) ? prev : next));
+    };
+    tick();
+    const timer = window.setInterval(tick, 400);
+    return () => window.clearInterval(timer);
+  }, []);
+  return page;
+}
+
+function visibleConnections(connections, page) {
+  const members = page?.members ?? [];
+  if (!members.length) return { rows: connections, filtered: false };
+  const rows = members.map((m) =>
+    connections.find((c) => c.id === m.connectionId && (!m.grantId || !c.grantId || c.grantId === m.grantId))
+      ?? connections.find((c) => c.id === m.connectionId)
+      ?? { id: `${m.connectionId}:${m.grantId}`, name: "Connection unavailable" });
+  return { rows, filtered: true };
+}
+
 const cell = { padding: "6px 10px", textAlign: "left", verticalAlign: "top", whiteSpace: "nowrap" };
 const headCell = { ...cell, fontWeight: 600, fontSize: 12, opacity: 0.7 };
 
@@ -92,7 +164,7 @@ function DetailsTable({ connections, pools }) {
       const inPools = membership.get(c.id) ?? [];
       const isCodexSub = c.provider === "openai" && c.method === "subscription";
       return h("tr", {
-        key: c.id,
+        key: `${c.id}:${c.grantId ?? index}`,
         style: {
           borderBottom: "1px solid hsl(var(--border, 0 0% 50%) / 0.3)",
           background: isCodexSub ? "hsl(var(--accent, 0 0% 50%) / 0.35)" : undefined,
@@ -112,8 +184,9 @@ function DetailsTable({ connections, pools }) {
   );
 }
 
-function DetailsDialog({ companyId, onClose }) {
+function DetailsDialog({ companyId, page, onClose }) {
   const { loading, error, connections, pools, poolsError, reload } = useConnectionDetails(companyId, true);
+  const { rows, filtered } = visibleConnections(connections, page);
 
   useEffect(() => {
     const onKey = (event) => { if (event.key === "Escape") onClose(); };
@@ -125,8 +198,8 @@ function DetailsDialog({ companyId, onClose }) {
     ? h("p", { className: "text-sm text-destructive" }, `Could not load connections: ${error}`)
     : loading && !connections.length
       ? h("p", { className: "text-sm text-muted-foreground" }, "Loading…")
-      : connections.length
-        ? h(DetailsTable, { connections, pools })
+      : rows.length
+        ? h(DetailsTable, { connections: rows, pools })
         : h("p", { className: "text-sm text-muted-foreground" }, "No AI connections found.");
 
   return createPortal(
@@ -150,7 +223,9 @@ function DetailsDialog({ companyId, onClose }) {
           ),
         ),
         h("p", { className: "text-xs text-muted-foreground", style: { marginBottom: 12 } },
-          "Rows are listed in the order Paperclip returns them. Highlighted rows are ChatGPT (Codex) subscriptions. API keys are never shown."),
+          filtered
+            ? `Showing the ${rows.length} selected connection${rows.length === 1 ? "" : "s"} in pool order. Highlighted rows are ChatGPT (Codex) subscriptions. API keys are never shown.`
+            : "Nothing selected yet, so all connections are shown in the same order as the list. Highlighted rows are ChatGPT (Codex) subscriptions. API keys are never shown."),
         body,
         poolsError
           ? h("p", { className: "text-xs text-muted-foreground", style: { marginTop: 8 } }, `Pool membership unavailable: ${poolsError}`)
@@ -166,7 +241,9 @@ export function ConnectionDetailsButton() {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const companyId = context?.companyId;
-  if (!companyId) return null;
+  const page = usePoolPage();
+  useEffect(() => { if (!page && open) setOpen(false); }, [page, open]);
+  if (!companyId || !page) return null; // only on "Add a connection pool"
 
   return h(
     "span",
@@ -174,9 +251,9 @@ export function ConnectionDetailsButton() {
     h("button", {
       type: "button",
       className: "inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium hover:bg-accent",
-      title: "Show which account each AI connection belongs to",
+      title: "Show which account each selected connection belongs to",
       onClick: () => setOpen(true),
     }, "Connection details"),
-    open ? h(DetailsDialog, { companyId, onClose: close }) : null,
+    open ? h(DetailsDialog, { companyId, page, onClose: close }) : null,
   );
 }

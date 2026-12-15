@@ -1,7 +1,7 @@
 export default {
   id: "tailuu.codex-subscription-router",
   apiVersion: 1,
-  version: "0.2.0",
+  version: "0.3.0",
   displayName: "Codex Subscription Router",
   description: "Rotate new tasks across connected Codex subscriptions.",
   author: "TaiLuu",
