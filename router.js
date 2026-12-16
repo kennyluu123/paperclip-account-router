@@ -24,14 +24,15 @@ export function routeAccount(request) {
     : [...memberOrder.slice(nextIndex), ...memberOrder.slice(0, nextIndex)];
   const skipped = {};
   const retryTimes = [];
-  const now = Date.parse(request.now);
+  const parsedNow = Date.parse(request.now);
+  const now = Number.isFinite(parsedNow) ? parsedNow : Date.now();
 
   for (const id of orderedIds) {
     const candidate = candidates.get(id);
     if (!candidate) continue;
 
     const blockingLimits = pool.mode === "usage_aware" && candidate.usage?.status === "ok"
-      ? candidate.usage.limits.filter((limit) =>
+      ? (Array.isArray(candidate.usage.limits) ? candidate.usage.limits : []).filter((limit) =>
           limit.scope === null &&
           (limit.allowed === false || limit.limitReached === true ||
             (typeof limit.usedPercent === "number" && limit.usedPercent >= pool.thresholdPercent)))
@@ -41,7 +42,9 @@ export function routeAccount(request) {
 
     skipped[id] = "Account usage reached the pool threshold or the provider limit.";
     const resets = blockingLimits.map((limit) => Date.parse(limit.resetsAt ?? ""));
-    retryTimes.push(resets.every((reset) => reset > now) ? Math.max(...resets) : now + 60_000);
+    // The account is usable again only once every blocking limit has reset, so use the latest reset.
+    // If any reset time is missing, invalid or already past, retry in a minute instead.
+    retryTimes.push(resets.every((reset) => Number.isFinite(reset) && reset > now) ? Math.max(...resets) : now + 60_000);
   }
 
   return retryTimes.length

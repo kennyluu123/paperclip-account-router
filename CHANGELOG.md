@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Router: no longer throws when an account reports status ok without limits, or when a timestamp is invalid; those cases are handled safely. Added tests for multiple limits, mixed resets, missing limits, bad timestamps and no candidates.
+
 - README: new **Using the plugin** section (finding the plugin, connecting AI accounts, creating and editing a pool, Check account details). Fixed the sidebar name: it is **Plugins**, not "Apps".
 - README: install path in the web app is now **Settings → System plugins**. Removed the "Upgrading from Codex Subscription Router" section.
 

@@ -71,3 +71,46 @@ test("reports unavailable when no candidate is usable", () => {
   req.candidates = [];
   assert.deepEqual(routeAccount(req), { kind: "unavailable", skipped: {} });
 });
+
+const limit = (resetsAt, extra = {}) => ({ scope: null, allowed: false, resetsAt, ...extra });
+const blocked = (...limits) => ({ status: "ok", limits });
+const two = [member("a", "openai", "subscription"), member("b", "anthropic", "subscription")];
+
+test("retries only after every blocking limit of an account has reset", () => {
+  const r = routeAccount(request({ members: [two[0]], mode: "usage_aware", usage: {
+    a: blocked(limit("2026-01-01T01:00:00.000Z"), limit("2026-01-01T03:00:00.000Z")) } }));
+  assert.equal(r.kind, "exhausted");
+  assert.equal(r.retryAt, "2026-01-01T03:00:00.000Z");
+});
+
+test("retries at the earliest account across accounts", () => {
+  const r = routeAccount(request({ members: two, mode: "usage_aware", usage: {
+    a: blocked(limit("2026-01-01T03:00:00.000Z")), b: blocked(limit("2026-01-01T01:00:00.000Z")) } }));
+  assert.equal(r.retryAt, "2026-01-01T01:00:00.000Z");
+});
+
+test("mixed valid and missing reset falls back to one minute", () => {
+  const r = routeAccount(request({ members: [two[0]], mode: "usage_aware", usage: {
+    a: blocked(limit("2026-01-01T03:00:00.000Z"), limit(null)) } }));
+  assert.equal(r.retryAt, "2026-01-01T00:01:00.000Z");
+});
+
+test("status ok with missing or null limits is treated as available", () => {
+  for (const limits of [undefined, null]) {
+    const r = routeAccount(request({ members: [two[0]], mode: "usage_aware", usage: { a: { status: "ok", limits } } }));
+    assert.equal(r.kind, "selected");
+  }
+});
+
+test("invalid timestamps do not throw", () => {
+  const r = routeAccount(request({ members: [two[0]], mode: "usage_aware", usage: { a: blocked(limit("garbage")) } }));
+  assert.equal(r.kind, "exhausted");
+  assert.ok(!Number.isNaN(Date.parse(r.retryAt)));
+  const q = { ...request({ members: [two[0]], mode: "usage_aware", usage: { a: blocked(limit("garbage")) } }), now: "bad" };
+  assert.doesNotThrow(() => routeAccount(q));
+});
+
+test("no candidate returns unavailable", () => {
+  const q = { ...request({ members: two }), candidates: [] };
+  assert.equal(routeAccount(q).kind, "unavailable");
+});
